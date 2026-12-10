@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -13,7 +12,6 @@ import (
 	"github.com/cyverse-de/data-info/internal/apidocs"
 	"github.com/cyverse-de/data-info/internal/icattest"
 	"github.com/cyverse-de/data-info/internal/irodsclient"
-	"github.com/sirupsen/logrus"
 )
 
 func TestDocsEndpoints(t *testing.T) {
@@ -26,7 +24,7 @@ func TestDocsEndpoints(t *testing.T) {
 		wantLocation string
 		wantBody     string
 	}{
-		{name: "docs redirects to the UI", path: "/docs", wantStatus: http.StatusMovedPermanently, wantLocation: "/docs/"},
+		{name: "docs redirects to the UI", path: "/docs", wantStatus: http.StatusMovedPermanently, wantLocation: "docs/"},
 		{name: "UI page", path: "/docs/", wantStatus: http.StatusOK, wantBody: "swagger-ui"},
 		{name: "UI loads our document", path: "/docs/swagger-initializer.js", wantStatus: http.StatusOK, wantBody: `url: "../swagger.json"`},
 		{name: "UI assets", path: "/docs/swagger-ui-bundle.js", wantStatus: http.StatusOK, wantBody: "SwaggerUIBundle"},
@@ -80,10 +78,8 @@ var undocumentedRoutes = []string{
 
 // TestSpecCoversRoutes fails when a route is added or removed without updating swagger.json.
 func TestSpecCoversRoutes(t *testing.T) {
-	log := logrus.New()
-	log.SetOutput(io.Discard)
 	// Neither backend is touched; they only need to be present for the data routes to mount.
-	e := buildServer(testConfig(t), "1.2.3-test", logrus.NewEntry(log), Deps{
+	e := testServerWithDeps(t, Deps{
 		IRODSProbe: stubProber(nil),
 		ICATProbe:  stubProber(nil),
 		ICAT:       icattest.New(),
@@ -91,8 +87,9 @@ func TestSpecCoversRoutes(t *testing.T) {
 	})
 
 	param := regexp.MustCompile(`:([\w-]+)`)
-	var served []string
-	for _, r := range e.Routes() {
+	routes := e.Routes()
+	served := make([]string, 0, len(routes))
+	for _, r := range routes {
 		key := r.Method + " " + r.Path
 		if slices.Contains(undocumentedRoutes, key) {
 			continue

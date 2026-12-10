@@ -58,7 +58,8 @@ func Register(e *echo.Echo, version string) error {
 		return c.Blob(http.StatusOK, echo.MIMEApplicationJSON, doc)
 	})
 	e.GET("/docs", func(c echo.Context) error {
-		return c.Redirect(http.StatusMovedPermanently, "/docs/")
+		// Relative, like the document URL, so the redirect also survives a path-prefixing proxy.
+		return c.Redirect(http.StatusMovedPermanently, "docs/")
 	})
 	e.GET("/docs/swagger-initializer.js", func(c echo.Context) error {
 		return c.Blob(http.StatusOK, echo.MIMEApplicationJavaScriptCharsetUTF8, []byte(initializer))
