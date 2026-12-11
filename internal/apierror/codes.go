@@ -66,5 +66,6 @@ func EmittedCodes() []Code {
 		ErrBadDirnameLength, ErrBadBasenameLength, ErrTicketExists, ErrTicketDoesNotExist,
 		ErrMissingQueryParam, ErrBadRequest, ErrUnavailable, ErrRequestFailed,
 		ErrInvalidJSON, ErrForbidden, ErrConflict, ErrConfigInvalid, ErrBadQueryParameter,
+		ErrIllegalArgument,
 	}
 }

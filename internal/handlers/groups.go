@@ -12,7 +12,7 @@ import (
 
 // groupRequest is the body of POST /groups.
 type groupRequest struct {
-	Name    string   `json:"name"`
+	Name    string   `json:"name" required:"true" minLength:"1"`
 	Members []string `json:"members"`
 }
 

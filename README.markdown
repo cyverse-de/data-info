@@ -36,9 +36,8 @@ so the two can be diffed.
 
 ## API documentation
 
-An interactive Swagger UI is served at `/docs/`, and the Swagger 2.0 document at
-`/swagger.json`. data-info isn't exposed outside the cluster, so reach it with a
-port-forward:
+Swagger UI at `/docs`, and the raw OpenAPI 3 document at `/swagger.json`. `data-info` isn't
+exposed outside the cluster, so reach it with a port-forward:
 
 ```bash
 kubectl -n <namespace> port-forward svc/data-info 60000:80
@@ -47,7 +46,8 @@ kubectl -n <namespace> port-forward svc/data-info 60000:80
 then open <http://localhost:60000/docs/>. "Try it out" sends real requests as whatever
 `user` you give it, so mutating endpoints really change the Data Store.
 
-The document is `internal/apidocs/swagger.json`, maintained by hand. It started as the
-Clojure service's own `/swagger.json`. `TestSpecCoversRoutes` fails when the router and the
-document disagree about which operations exist, so add or remove an operation in both places.
-The test doesn't check parameters or schemas.
+The document is built in memory from Go types on its first request; there is no spec file to
+regenerate. A documented route is registered through `apidocs.Router` with its description
+from `internal/handlers/docs.go`, which supplies the route's method, path and error style, so
+the document can't describe a route that isn't served. Routes not yet documented are still
+registered directly on echo.

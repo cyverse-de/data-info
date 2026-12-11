@@ -60,6 +60,13 @@ type Deps struct {
 // buildServer assembles the HTTP server. It is separate from main so tests can exercise
 // the real router and middleware stack without binding a port.
 func buildServer(cfg *config.Config, version string, log *logrus.Entry, deps Deps) *echo.Echo {
+	e, _ := buildRoutes(cfg, version, log, deps)
+	return e
+}
+
+// buildRoutes is buildServer, also returning the documented routes so tests can compare them
+// with every registered one.
+func buildRoutes(cfg *config.Config, version string, log *logrus.Entry, deps Deps) (*echo.Echo, *apidocs.Router) {
 	e := echo.New()
 	e.HideBanner = true
 	e.HidePort = true
@@ -78,24 +85,27 @@ func buildServer(cfg *config.Config, version string, log *logrus.Entry, deps Dep
 
 	status := handlers.NewStatus(cfg, version, deps.IRODSProbe, deps.ICATProbe)
 
-	e.GET("/", status.Info)
-	e.GET("/healthz", status.Healthz)
-	e.GET("/readyz", status.Readyz)
+	docs := apidocs.NewRouter(e)
+	docs.Add(handlers.InfoOp, status.Info)
+	docs.Add(handlers.HealthzOp, status.Healthz)
+	docs.Add(handlers.ReadyzOp, status.Readyz)
 	e.GET("/admin/config", status.AdminConfig)
 
-	// Missing docs shouldn't keep the service from serving data.
-	if err := apidocs.Register(e, version); err != nil {
-		log.WithError(err).Error("API docs are unavailable; the embedded swagger.json is malformed, which TestDocsEndpoints should have caught")
-	}
+	registerDataRoutes(e, docs, cfg, log, deps)
 
-	registerDataRoutes(e, cfg, log, deps)
+	apidocs.Mount(docs, apidocs.Info{
+		Title:       handlers.ServiceName,
+		Description: handlers.ServiceDescription,
+		Version:     version,
+	})
 
-	return e
+	return e, docs
 }
 
-// registerDataRoutes mounts the data endpoints. Routes given ok are StyleOK, so a route's style
+// registerDataRoutes mounts the data endpoints, the documented ones through docs. Routes given
+// ok are StyleOK, as are documented routes whose description says so, so a route's style
 // changes its statuses: ERR_NOT_OWNER is 403 on /permissions-gatherer but 500 on /path-info.
-func registerDataRoutes(e *echo.Echo, cfg *config.Config, log *logrus.Entry, deps Deps) {
+func registerDataRoutes(e *echo.Echo, docs *apidocs.Router, cfg *config.Config, log *logrus.Entry, deps Deps) {
 	if deps.ICAT == nil || deps.IRODS == nil {
 		// Nothing to serve them with. The status endpoints still work, which is what a
 		// readiness probe needs in order to report why.
@@ -223,8 +233,8 @@ func registerDataRoutes(e *echo.Echo, cfg *config.Config, log *logrus.Entry, dep
 	e.POST("/ticket-deleter", tickets.Delete, ok)
 
 	groups := handlers.NewGroups(hd)
-	e.POST("/groups", groups.Create, ok)
-	e.GET("/groups/:group-name", groups.Get, ok)
+	docs.Add(handlers.CreateGroupOp, groups.Create)
+	docs.Add(handlers.GetGroupOp, groups.Get)
 	e.PUT("/groups/:group-name", groups.Update, ok)
 	e.DELETE("/groups/:group-name", groups.Delete, ok)
 
