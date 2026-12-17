@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/cyverse-de/data-info/internal/amqp"
+	"github.com/cyverse-de/data-info/internal/apidocs"
 	"github.com/cyverse-de/data-info/internal/apierror"
 	"github.com/cyverse-de/data-info/internal/clients/asynctasks"
 	"github.com/cyverse-de/data-info/internal/clients/metadata"
@@ -81,6 +82,11 @@ func buildServer(cfg *config.Config, version string, log *logrus.Entry, deps Dep
 	e.GET("/healthz", status.Healthz)
 	e.GET("/readyz", status.Readyz)
 	e.GET("/admin/config", status.AdminConfig)
+
+	// Missing docs shouldn't keep the service from serving data.
+	if err := apidocs.Register(e, version); err != nil {
+		log.WithError(err).Error("API docs are unavailable; the embedded swagger.json is malformed, which TestDocsEndpoints should have caught")
+	}
 
 	registerDataRoutes(e, cfg, log, deps)
 
